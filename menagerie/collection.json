@@ -1,0 +1,27 @@
+{
+ "format": "menagerie/1",
+ "generated": "1970-01-01",
+ "currency": "USD",
+ "layout": "folder",
+ "imagesKeyedBy": "path",
+ "imageCount": 0,
+ "imagesVersion": "da39a3ee5e6b4b0d",
+ "albums": [],
+ "cards": [],
+ "sets": {},
+ "languages": [],
+ "lines": [],
+ "illustrators": {},
+ "illustratorInfo": {},
+ "duplicates": [],
+ "activity": [],
+ "decks": [],
+ "glossary": {
+  "rarity": [],
+  "finish": [],
+  "mechanics": [],
+  "generations": {}
+ },
+ "images": {},
+ "contentHash": "53fdd9473e25315e"
+}

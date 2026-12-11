@@ -1,0 +1,25 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.bak
+*.tmp
+# iCloud sync-conflict copies ("name 2.ext")
+* [0-9].*
+* [0-9]
+# disposable intermediates (converted JPEGs, QA sheets): rebuildable
+source/work
+source/work/
+# immutable original photos: large, back up separately
+source/albums/*/originals/
+# generated app package and caches
+menagerie/*.menagerie
+menagerie/app/
+menagerie/.cache/
+# inbox for incoming photos (people and the Pocket Menagerie app put files here)
+drop/
+# compiled helper tools (rebuild with swiftc, see README)
+tools/heic_to_upright_jpg
+tools/sheetbin
+tools/imgqualitybin
+tools/imgocrbin
+tools/imgdistbin

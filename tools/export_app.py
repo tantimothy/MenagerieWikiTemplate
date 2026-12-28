@@ -16,7 +16,7 @@ Data in collection.json:
   cards[]       one object per card (camelCase; a card stacked behind a pocket's visible card has id album:page:slot#n and stackIndex n): ids, names, set/series/dates, rarity/finish/mechanic keys, Pokémon line/generation/type, illustrator,
                 translation, legality, prices, fan-made source, photoPath/refPath, imageList[{path,kind,role,width,height,sharpness,added}],
                 legalClass, englishPrint, attackList, added, addedWithAlbum, addedNote
-  sets{name:{about,confidence,series,releaseDate,year,codes,languages,cards,slug,symbol,summary,vsPair,pair,side,partnerSide,combines,englishRelease,japaneseRelease / basedOn (optional, added 2026-11-12)}}, cotd[{date,id,text}] (optional, newest first), generationNotes{generation:text} / regionalFormNotes{form:text} / pokemonGroups[{name,about,members[{dex,name,generation,note}]}] (optional, added 2026-11-23) / pairCards[{setA,setB,confidence,faceA,faceB,slots[],slotRarities[],slotArtists[],slotImagesA[],slotImagesB[],cardsA[],cardsB[]}] (optional, added 2026-11-07; slot images 2026-11-08; only pairs with an owned card), connectingArt[{slug,title,artist,rows,cols,summary[],imageNote,cards[{pokemon,row,col,cardIds[]}],sources[{name,url}]}] (optional, added 2026-11-04), languages[{key,title,about}], lines[] (members with links; optional lore, added 2026-11-11),
+  sets{name:{about,confidence,series,releaseDate,year,codes,languages,cards,slug,symbol,summary,vsPair,pair,side,partnerSide,combines,englishRelease,japaneseRelease / basedOn (optional, added 2026-11-12)}}, cotd[{date,id,text}] (optional, newest first), generationNotes{generation:text} / regionalFormNotes{form:text} / pokemonGroups[{name,about,members[{dex,name,generation,note}]}] (optional, added 2026-11-23) / pairCards[{setA,setB,confidence,faceA,faceB,slots[],slotRarities[],slotArtists[],slotImagesA[],slotImagesB[],cardsA[],cardsB[]}] (optional, added 2026-11-07; slot images 2026-11-08; only pairs with an owned card), connectingArt[{slug,title,artist,rows,cols,summary[],image (optional, added 2026-12-28),imageNote,cards[{pokemon,row,col,cardIds[]}],sources[{name,url}]}] (optional, added 2026-11-04), languages[{key,title,about}], lines[] (members with links; optional lore, added 2026-11-11),
   illustrators{name:native}, illustratorInfo{name:{native,nativeLang,nativeSource,links[],background,gallery}}, trainerInfo{character:{native,background,source}} (cards carry `trainer`), duplicates[], activity[], decks[], glossary
   currency, layout ("folder"), imagesKeyedBy ("path"), imageCount, imagesVersion, contentHash, images{path:{bytes,w,h}} (every referenced image)
 Generated file, never hand-edit. Re-run after any inventory change (build_collection.py does).
@@ -302,6 +302,11 @@ def main():
             for sl_ in pg_.get("slots") or []:
                 if isinstance(sl_, dict) and sl_.get("image"):
                     ent.setdefault(sl_["image"], {})
+    import build_connecting as BCN_  # the joined panorama pictures (images/connecting/), only of complete groups
+    for g_ in BCN_.load(ROOT):
+        rel_ = BCN_.joined_image(g_, all(any(c_.get("slot_type") == "card" and BCN_.matches(c_, pos) for c_ in raw) for pos in g_["cards"]), ROOT)
+        if rel_:
+            ent.setdefault(rel_, {})
     manifest = {}
     for k_, r in ent.items():
         f_ = os.path.join(out, k_)
@@ -359,7 +364,7 @@ def main():
         pos_ = [dict(pokemon=pos["pokemon"], row=BCN.pos_rc(g_, i_)[0], col=BCN.pos_rc(g_, i_)[1], cardIds=[paths.card_id(c_) for c_ in raw if c_.get("slot_type") == "card" and BCN.matches(c_, pos)]) for i_, pos in enumerate(g_["cards"])]
         if any(p_["cardIds"] for p_ in pos_):
             conn.append(dict(slug=g_["slug"], title=g_["title"], artist=g_.get("artist"), rows=g_["grid"]["rows"], cols=g_["grid"]["cols"], summary=g_.get("summary") or [],
-                             imageNote=g_.get("image_note"), cards=pos_, sources=[dict(name=s_["name"], url=s_["url"]) for s_ in g_.get("sources") or [] if s_.get("url")]))
+                             image=BCN.joined_image(g_, all(p_["cardIds"] for p_ in pos_), ROOT), imageNote=g_.get("image_note"), cards=pos_, sources=[dict(name=s_["name"], url=s_["url"]) for s_ in g_.get("sources") or [] if s_.get("url")]))
     if pc_:
         doc["pairCards"] = pc_
     if conn:
@@ -392,7 +397,7 @@ def main():
         tmp = tempfile.mkdtemp(prefix="pbpkg-")
         byd = {}
         for n in have:
-            if not n.startswith("images/symbols/"):  # transparent PNG symbols are copied as they are, not turned into JPEG
+            if not n.startswith(("images/symbols/", "images/connecting/")):  # copied as they are: transparent PNG symbols, and joined panoramas, which would be too small downsized
                 byd.setdefault(os.path.dirname(n), []).append(n)
         new_man = {}
         for d_, names in byd.items():

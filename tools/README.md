@@ -47,7 +47,7 @@ App data only (no wiki): `python3 tools/export_app.py`, then `python3 tools/chec
 | `build_price_sources.py` | Writes `price-sources.md\|html` from `source/price_sources.json`: the owner-approved price sites, one table per region (run by `build_collection.py`; skipped when the file is missing). |
 | `build_pokemon.py` (data) | Also reads `source/generations.json` (one checked paragraph per generation, shown under each generation heading of `pokemon/index`; skipped when the file is missing). |
 | `build_regional.py` | Writes `pokemon/regional-forms.md\|html`: Alolan, Galarian, Hisuian and Paldean cards, with each Pokémon's own generation; the short text per form comes from `source/regional_forms.json` (run by `build_collection.py`). |
-| `build_connecting.py` | Writes `connecting-art/index.md\|html` from `source/connecting_art.json` (groups of cards whose artwork joins into one scene; only groups with cards in the collection are listed). |
+| `build_connecting.py` | Writes `connecting-art/index.md\|html` from `source/connecting_art.json` (groups of cards whose artwork joins into one scene; only groups with cards in the collection are listed). An optional `menagerie/images/connecting/<slug>.jpg`, the pictures joined by hand, is shown instead of the separate ones (in the wiki and the app) once every card is owned. |
 | `list_unpriced.py` | Writes `unpriced_cards.md\|html\|csv` (also run by `build_collection.py`, linked from the main page): every real card without a price, grouped by language and set, with where each card is, ready for hand pricing. |
 | `make_sheets.py <albums/albumN/inventory>` | QA check sheets (your photo beside the reference image, 6 cards per sheet) in `source/work/<album>/qa/`. Needs `sheetbin` (below). |
 

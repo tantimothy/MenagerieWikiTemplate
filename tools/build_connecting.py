@@ -53,6 +53,13 @@ def pos_rc(g, i):
     return int(p.get("row") or i // cols + 1), int(p.get("col") or i % cols + 1)
 
 
+def joined_image(g, complete, root=ROOT):
+    """'images/connecting/<slug>.jpg' (relative to menagerie/) when every card of the group is owned and the file exists, else None.
+    The file is made by hand: the cards' pictures joined edge to edge into the one scene."""
+    rel = f"images/connecting/{g['slug']}.jpg"
+    return rel if complete and os.path.exists(os.path.join(root, "menagerie", rel)) else None
+
+
 def address(g, i):
     r, c = pos_rc(g, i)
     return f"R{r}C{c}"
@@ -100,10 +107,19 @@ def build(cards, card_md, card_html, thumb, ill_slug, root=ROOT):
                 label = f"{pos['pokemon']} ({address(g, i)})" if pos else "no card here"
                 cells.append(f'<a href="../{E(card_html(c))}" title="{E(label)}"><img src="../{E(t)}" alt="{E(label)}"></a>' if c and t else f'<div class="miss" title="{E(label)}"></div>')
                 mdrows[r - 1].append(f"![\\|110](../{t})" if c and t else "—")
-        body.append(f'<div class="pano" style="grid-template-columns:repeat({cols},1fr)">' + "".join(cells) + "</div>")
+        # the joined picture replaces the separate ones once every card is owned
+        rel = joined_image(g, have == len(g["cards"]), root)
+        joined = f"../menagerie/{rel}" if rel else None
+        if joined:
+            body.append(f'<p><img src="{E(joined)}" alt="{E(g["title"])}, joined" style="max-width:100%;display:block"></p>')
+        else:
+            body.append(f'<div class="pano" style="grid-template-columns:repeat({cols},1fr)">' + "".join(cells) + "</div>")
         if g.get("image_note"):
             body.append(f'<p class="muted"><small>{E(g["image_note"])}</small></p>')
-        md += ["| " + " | ".join(f"column {k + 1}" for k in range(cols)) + " |", "|" + "---|" * cols] + ["| " + " | ".join(r) + " |" for r in mdrows] + [""]
+        if joined:
+            md += [f"![{g['artist']} panorama, joined]({joined})", ""]
+        else:
+            md += ["| " + " | ".join(f"column {k + 1}" for k in range(cols)) + " |", "|" + "---|" * cols] + ["| " + " | ".join(r) + " |" for r in mdrows] + [""]
         if g.get("image_note"):
             md += [f"*{g['image_note']}*", ""]
         md += ["| Address | Pokémon | In the collection | Print numbers |", "|---|---|---|---|"]

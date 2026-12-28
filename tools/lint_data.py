@@ -339,7 +339,7 @@ def lint_images(root):
     for dp, dn, fn in os.walk(base):
         for f in fn:
             rp = os.path.relpath(os.path.join(dp, f), base)
-            if f.startswith(".") or rp in referenced or rp.startswith(("symbols" + os.sep, "gallery" + os.sep, "pairs" + os.sep, "hidden" + os.sep)):  # hidden/ = circled spoiler images (hidden.py), symbols/ = set symbols (export_app.py), gallery/ = illustrator gallery (illustrators.gallery_items), pairs/ = counterpart-slot images (pair_images.py)
+            if f.startswith(".") or rp in referenced or rp.startswith(("symbols" + os.sep, "gallery" + os.sep, "pairs" + os.sep, "hidden" + os.sep, "connecting" + os.sep)):  # hidden/ = circled spoiler images (hidden.py), symbols/ = set symbols (export_app.py), gallery/ = illustrator gallery (illustrators.gallery_items), pairs/ = counterpart-slot images (pair_images.py), connecting/ = joined panoramas (build_connecting.py)
                 continue
             problems.append(f"unreferenced image file menagerie/images/{rp} (list it in a slot's images[] or delete it)")
     # generated pages must not point at source/ or the work folder

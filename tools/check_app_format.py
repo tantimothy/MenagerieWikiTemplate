@@ -162,6 +162,9 @@ def check(doc, folder=None):
             for k in ("photoPath", "refPath"):
                 if c.get(k) and not os.path.exists(os.path.join(folder, c[k])):
                     out.append(f"{c.get('id')}: {k} file not found: {c[k]}")
+        for g in doc.get("connectingArt") or []:
+            if g.get("image") and not os.path.exists(os.path.join(folder, g["image"])):
+                out.append(f"connectingArt {g.get('slug')}: image file not found: {g['image']}")
         for a in doc.get("albums") or []:
             if a.get("coverPath") and not os.path.exists(os.path.join(folder, a["coverPath"])):
                 out.append(f"{a.get('id')}: cover file not found: {a['coverPath']}")

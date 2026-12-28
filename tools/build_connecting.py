@@ -111,7 +111,7 @@ def build(cards, card_md, card_html, thumb, ill_slug, root=ROOT):
         rel = joined_image(g, have == len(g["cards"]), root)
         joined = f"../menagerie/{rel}" if rel else None
         if joined:
-            body.append(f'<p><img src="{E(joined)}" alt="{E(g["title"])}, joined" style="max-width:100%;display:block"></p>')
+            body.append(f'<p><img src="{E(joined)}" alt="{E(g["title"])}, joined" style="width:100%;max-width:640px;display:block"></p>')
         else:
             body.append(f'<div class="pano" style="grid-template-columns:repeat({cols},1fr)">' + "".join(cells) + "</div>")
         if g.get("image_note"):

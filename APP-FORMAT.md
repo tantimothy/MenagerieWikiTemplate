@@ -5,7 +5,7 @@ NOT change, rename, move, retype or remove anything in this contract. If a task 
 the owner: the app must be updated first, and the owner decides when.**
 
 The app is a separate program that is already installed on devices and cannot see your edits to the tools. It only
-understands the format below. A file that breaks the contract does not degrade gracefully: one wrong type in one card makes the
+understands the format below. A file that breaks the contract does not degrade gracefully: one wrong type in a strict card field makes the
 **whole collection fail to load** ("Not a Pocket Menagerie collection" or a decoding error), so the owner sees an empty app.
 
 ## 1. What you may and may not do
@@ -45,18 +45,23 @@ package root); it is produced only by `python3 tools/export_app.py --package <fi
 ## 3. `collection.json` (format `menagerie/1`)
 
 UTF-8 JSON, one object. Keys use the exact spelling below (camelCase unless shown). "Required" means the app refuses the
-file when the key is missing or null. Every other key is optional (omit it or use `null`), **but if present it must have the
-listed type**, because the app decodes with strict types. Unknown extra keys are ignored.
+file when the key is missing or null. Every other key is optional (omit it or use `null`). For a **strict** key, a non-null value must match the declared type,
+including every array element and dictionary value, or decoding the entire file fails. Unknown extra keys are ignored by
+the app (the generated-export documentation check still requires exported root/album/page/card/image-entry keys to be documented).
+A **tolerant** key uses `@Lenient` or a custom fallback in the Swift model; a malformed value may be discarded or replaced
+with a default without failing collection decoding. Exporters must still write the documented shape. A tolerant section is
+not a promise that each malformed entry will survive: for example, one bad image entry can discard the whole optional
+`imageList`. See the decoding rules below.
 
 ### Root
 
 | Key | Type | |
 |---|---|---|
-| `format` | string | must start with `menagerie/` (currently `menagerie/1`); the legacy prefix `pokebinder/` (the app's former name) is still accepted, new files must use `menagerie/`; anything else is rejected |
+| `format` | string | optional in the decoder (missing/null accepted); if present must start with `menagerie/` (currently `menagerie/1`); the legacy prefix `pokebinder/` (the app's former name) is still accepted, new files must use `menagerie/`; anything else is rejected |
 | `generated` | string | ISO date of the export |
 | `albums` | array of Album | **required** (may be empty) |
 | `cards` | array of Card | **required** (may be empty) |
-| `sets`, `illustrators`, `glossary` | object | optional (see exporter docstring for the inner shape). Each `sets` entry may carry `symbol` (string, added 2026-10-31): the path of the set's symbol PNG, `images/symbols/<slug>.png`, only when one exists; the app ignores it if absentPaired-set fields (all optional, added 2026-11-07, each present only when it has a value; the app ignores any it does not know): `summary` (string, one line on what the set is), `pair` (string, set name of the other half of a paired set; it is the key of that set in `sets` when the collection has it, otherwise plain text), `side` / `partnerSide` (strings, this half's and the partner's side name such as `Scarlet`, `Violet`, `Black`, `White`, `Ancient`, `Future`, `Sword`, `Shield`), `vsPair` (string, short play-style note comparing this half with its pair), `combines` (array of set names: on an English set that merges two Japanese halves, those halves), `englishRelease` (array of set names: on a Japanese set, the English set(s) that match or include it; since 2026-11-12 also on Japanese sets that are not halves of a pair), `japaneseRelease` (array of set names, added 2026-11-12: on an English set, the Japanese set(s) that are not halves of a pair that it matches), `basedOn` (array of set names, added 2026-11-12: on a Korean, Chinese, Thai ... set, the Japanese and English sets it came from) |
+| `sets`, `illustrators`, `glossary` | object | optional (see exporter docstring for the inner shape). Each `sets` entry may carry `symbol` (string, added 2026-10-31): the path of the set's symbol PNG, `images/symbols/<slug>.png`, only when one exists; the app ignores it if absent. Paired-set fields (all optional, added 2026-11-07, each present only when it has a value; the app ignores any it does not know): `summary` (string, one line on what the set is), `pair` (string, set name of the other half of a paired set; it is the key of that set in `sets` when the collection has it, otherwise plain text), `side` / `partnerSide` (strings, this half's and the partner's side name such as `Scarlet`, `Violet`, `Black`, `White`, `Ancient`, `Future`, `Sword`, `Shield`), `vsPair` (string, short play-style note comparing this half with its pair), `combines` (array of set names: on an English set that merges two Japanese halves, those halves), `englishRelease` (array of set names: on a Japanese set, the English set(s) that match or include it; since 2026-11-12 also on Japanese sets that are not halves of a pair), `japaneseRelease` (array of set names, added 2026-11-12: on an English set, the Japanese set(s) that are not halves of a pair that it matches), `basedOn` (array of set names, added 2026-11-12: on a Korean, Chinese, Thai ... set, the Japanese and English sets it came from) |
 
 | Card `counterpart` | object | optional (added 2026-11-07), on a card at a confirmed matching slot of a paired set (key Pokémon of one half, same collector number in the other half): `{name, set, number, confidence ("high"|"medium"), cardId?}`: the card in the other half, that half's set name (a key of `sets` when the collection has it), its collector number, and `cardId` (a card `id`) only when the collection holds that card; absent for every other card |
 | Card `pairPartner` | object | optional (added 2026-11-07), on any print or language of a matching card of a paired set (the cards of `pairCards`): `{name, set, slots: [int], confidence}`: the partner matching card in the other half, its set name (a key of `sets` when the collection has it) and the matching slot numbers (all prints are the same game card, but the artwork pairs only at the slot); the owned prints are in `pairCards`; absent for every other card |
@@ -77,7 +82,7 @@ listed type**, because the app decodes with strict types. Unknown extra keys are
 | `legality` | object | optional (added 2026-11-10): the wording of the format-legality screens, so the app carries no game-specific text: `{intro?, browseDetail?, summary? (may use {englishStandard}, {englishExpandedOnly}), otherRegion? (may use {group}), sourceIdLabel?, classes?: {standard|expanded|casual|unknown|fanMade: explanation}, formats?: {casual|expanded|standard: {title?, blurb?}}, regionTitles?: {format: {region: title}}}`. Every part is optional; an absent part is simply not shown (formats fall back to neutral titles, region headings to the region name). Hand-written in `source/legality_text.json`; also (added 2026-11-11) `regionOrder?` (array of region names: the display order of the regions inside a format, default alphabetical) and `expandedFromYear?` (int: a card with no legality flags and no exported `legalClass` counts as Expanded from this year, otherwise Casual; default no year rule) |
 | `labels` | object `{key: text}` | optional (added 2026-11-10): screen wording that names the game's own concepts, so the app carries none. Keys: `searchPrompt`, `kind.trainer`, `kind.pokemon`, `trainers`, `trainersHome`, `trainersBrowse`, `trainersSearch`, `trainersAll`, `trainerKinds`, `creatures`, `creaturesHome`, `creaturesBrowse`, `otherCards`, `otherCardsSubtitle`, `mechanicsBrowse`, `mechanicsNote`, `regionalIntro`, `regionalOriginals`, `linkRadiantToShiny`, `linkShinyToRadiant`, `proxiesTitle`, `proxiesBlurb`, `subjectSection`, `indexNumber`, `deck.pokemon`, `deck.trainer`, `deck.energy`, `deckEnergy`. Templates may use `{n}` (count), `{s}` (plural ending), `{list}`. Any missing key falls back to a neutral built-in word, or to nothing for explanatory text. Hand-written in `source/ui_labels.json` |
 | `seriesInfo` | object | optional (added 2026-11-10): `{series name: {chronological?: bool, about?: text}}`. `chronological: false` marks a grouping that is not a real, dated series (promos, a digital game's sets, unofficial cards): the app lists those apart from the dated series, each reachable from the Sets screen. Hand-written in `source/series_info.json` |
-| `pairCards` | array | optional (added 2026-11-07): the matching-card pairs of the paired sets and the cards the collection holds of them: `[{setA, setB (set names), confidence ("high"|"medium"), faceA, faceB (card names), slots: [int] (matching slot numbers in the set's own printing), slotRarities: [string] (the rarity of the print at each slot, same order, `null` entries omitted by consumers), slotArtists: [[string|null]] (per slot, same order: the illustrators of half A's and half B's print; an entry is `null` when that illustrator is unknown, `[]` when both are), slotImagesA, slotImagesB: [string|null] (per slot, same order: the path, relative to the data folder (`images/pairs/<set>-<number>.jpg`, listed in `images`), of a reference scan of half A's / half B's print at that slot, whether or not it is owned; `null` when no scan was found; added 2026-11-08), cardsA, cardsB: [card id] (every owned print of that card in that half, any language; empty when none)}]`; only pairs with at least one owned card are written; the app may list the pairs with the owned side(s) and show the slot images side by side |
+| `pairCards` | array | optional (added 2026-11-07): the matching-card pairs of the paired sets and the cards the collection holds of them: `[{setA, setB (set names), confidence ("high"|"medium"), faceA, faceB (card names), slots: [int] (matching slot numbers in the set's own printing), slotRarities: [string|null] (the rarity of the print at each slot, same order, `null` entries omitted by consumers), slotArtists: [[string|null]] (per slot, same order: the illustrators of half A's and half B's print; an entry is `null` when that illustrator is unknown, `[]` when both are), slotImagesA, slotImagesB: [string|null] (per slot, same order: the path, relative to the data folder (`images/pairs/<set>-<number>.jpg`, listed in `images`), of a reference scan of half A's / half B's print at that slot, whether or not it is owned; `null` when no scan was found; added 2026-11-08), cardsA, cardsB: [card id] (every owned print of that card in that half, any language; empty when none)}]`; only pairs with at least one owned card are written; the app may list the pairs with the owned side(s) and show the slot images side by side |
 | `connectingArt` | array of group | optional (added 2026-11-04): groups of cards whose artwork joins into one scene (panoramas), only groups with at least one card in the collection. Group: `{slug, title, artist?, rows (int), cols (int), summary: [string], image?, imageNote?, cards: [{pokemon, row (int, from 1), col (int, from 1), cardIds: [card id]}] (`row`/`col` are the position's address in the rows x cols grid, so `R2C3` is row 2, column 3; `cardIds` is empty when that position is not owned), sources: [{name, url}]}`. `image` (added 2026-12-28) is the whole scene as one picture, `images/connecting/<slug>.jpg`, listed in `images`, present only when every position is owned; a viewer may show it in place of the grid of cards, and one that does not know the key keeps using the grid |
 | `currency`, `layout`, `imagesKeyedBy`, `imagesVersion`, `contentHash` | string | optional, informational (tolerant) |
 | `imageCount` | int | optional, tolerant |
@@ -117,13 +122,64 @@ page's `stacks`, and the front card of that pocket must exist.
 Optional, with strict types:
 - strings: `plainName subject printedName language languageGroup collectorNo setCode setName setGroup series releaseDate pack finishText shortFinish rarity finish type stage maxDamage attacks illustrator illustratorNative regulationMark priceSource priceNotes confidence unclearReason notes resolutionNotes referenceNote tcgdexId photo ref line trainer`
 - (`trainer`, added 2026-10-31: the Trainer character a Supporter or Trainer's Pokémon card belongs to, e.g. `Wally`, `Team Rocket`; absent on other cards)
-- ints: `year hp retreat dex generation stackIndex` (numbers, never strings: `60`, not `"60"`)
+- ints: `year hp retreat dex generation` (numbers, never strings: `60`, not `"60"`)
 - numbers: `price high` (USD)
 - bools: `legalStandard legalExpanded fanMade`
 - `mechanics`: array of strings
 - `photoPath`, `refPath`: relative image paths (see section 4); `fan`, `translation`: objects
 - tolerant: `imageList` (`[{path (required string), kind "photo"|"reference", role "primary"|"archive", width, height, sharpness, added}]`),
-  `legalClass`, `englishPrint`, `attackList`, `added`, `addedWithAlbum`, `addedNote`
+  `legalClass`, `englishPrint`, `japaneseHalf`, `counterpart`, `pairPartner`, `samePlay`, `otherLanguages`,
+  `otherLanguageArt`, `pocketCopy`, `hiddenDetail`, `attackList`, `added`, `addedWithAlbum`, `addedNote`, `stackIndex`.
+
+### Strict nested decoding rules
+
+The following are the strict fields in the Foundation model. Required fields are marked **required**; all other fields
+may be absent or null. Array elements and map values are non-null unless explicitly marked nullable. Numbers are JSON
+numbers, not quoted numbers or booleans; Swift `Int` requires an integral value within the signed 64-bit range on supported
+devices (an integral number such as `60.0` is accepted by the compatibility checker). No additional enum/date restrictions
+are imposed by decoding.
+
+| Structure | Strict keys and types |
+|---|---|
+| `sets[name]` | object; `about`, `confidence`: strings. All other documented SetInfo fields are tolerant. |
+| `illustrators` | object mapping names to non-null strings. |
+| `lines[]` | object; **required** `id`, `generation` (int), `slug`, `title` (string), `members` (array of LineMember); `firstDex` int. `lore` is tolerant. |
+| LineMember | **required** `dex`, `depth` (int), `name` (string); tolerant `links` object with optional strings `bulbapedia`, `pokedex`, `pokemondb`. |
+| `decks[]` | object; **required** `slug`, `title` (string); strings `description status format author strategy basis`; ints `deckSize owned size buy`; number `estBuy`; `energy` array of strings; `cards` array of DeckEntry. |
+| DeckEntry | **required** `qty` int and `name` string; strings `section print unitSource notes`; int `buy`; numbers `unitUSD subtotal`; `owned` array of strings. |
+| `glossary` | object; `rarity`, `finish`, `mechanics` arrays of GlossaryEntry; `generations` map of strings. |
+| GlossaryEntry | **required** `key`, `title` strings; `group`, `text` strings. |
+| Card `fan` | object; `creator`, `match`, `identification` strings; `pages` array of strings. |
+| Card `translation` | object; `name_en`, `effect_en`, `flavor_en`, `basis`, `note` strings; `official` bool; `attacks` array of TranslatedAttack; `abilities` array of TranslatedAbility. |
+| TranslatedAttack | object required for each array element; individual `name`, `name_en`, `cost`, `damage`, `effect_en` are loose strings, described below. |
+| TranslatedAbility | object; `name`, `name_en`, `effect_en` are strict optional strings (not loose strings). |
+| Card `trainer` / `mechanics` | optional strict string / array of non-null strings. |
+
+### Tolerant decoding and exporter integrity
+
+- At the root, `currency layout imagesKeyedBy imageCount imagesVersion contentHash images languages illustratorInfo trainerInfo
+  duplicates activity cotd generationNotes regionalFormNotes seriesInfo labels legality connectingArt pokemonGroups pairCards`
+  are tolerant. Their documented nested shapes remain the intended producer format; malformed nested data may cause the
+  entire optional section to be dropped.
+- Album `added updated updates theme_by_illustrator` and page `layout rows cols stacks` are tolerant. The app defaults to a
+  3×3 grid, clamps dimensions to at least one, and uses 1×1 for a single page regardless of rows/cols.
+  Pocket objects have optional string `type`, `notes`, `image`; unrecognized JSON shapes or wrongly typed pocket values
+  decode as empty pockets. Stack `slot` defaults to nil and `cardIds` to an empty array on failure; null IDs are filtered.
+- `imageList[].path` must be a string to retain the image list, but a bad entry drops the optional list, not the collection.
+  `width`, `height` and `sharpness` default to nil on mismatch; `kind`, `role`, `added` use loose strings.
+  `attackList` and each TranslatedAttack use loose strings: strings, numbers and arrays of strings are converted to text
+  (a string array is joined with `, `); other shapes fall back to nil. A non-object element of strict translation
+  `attacks` still fails the collection. A bad optional `attackList` element drops that list instead.
+- `connectingArt` requires a string `slug` in each group for the section to survive; title defaults to slug, both dimensions
+  default to 3/clamp to 1, and bad `summary`, `cards`, `sources` default to empty arrays. Positions have loose `pokemon`,
+  optional positive integer `row` and `col`, and a default-empty `cardIds` array of strings. `pokemonGroups` requires a
+  string `name` for each group; bad members fall back to an empty array, and members require an integer `dex`.
+  `pairCards` allows null string elements in `slotRarities`, `slotImagesA`, `slotImagesB` and inner `slotArtists` arrays;
+  other array elements use their documented types.
+- The normal validator additionally enforces exporter integrity: unique canonical card IDs, references to existing front
+  and stacked cards, valid grids/slots/stacks, existing primary/cover/connecting-art/hidden-detail image files, the existing
+  image-list path rules and hidden-detail shape, and documentation coverage. These checks can reject data the app would
+  decode but render incorrectly or silently discard. They are not changes to the app schema.
 
 ## 4. Image paths
 
@@ -136,16 +192,35 @@ Every image path (`coverPath`, `photoPath`, `refPath`, `imageList[].path`) is **
 
 1. Change only the source files (`source/...`) and rebuild with the tools. Never touch `menagerie/collection.json` by hand.
 2. After every rebuild run `python3 tools/check_app_format.py` (also run by `build_collection.py`). It validates exactly the
-   rules above (required keys, strict types, id format, slot counts, relative existing image paths). Any problem must be fixed
-   before you finish; never silence or weaken the check.
+   rules above (required keys, recursively checked strict types, id format, slot counts, relative existing image paths).
+   Errors include a key/index path, e.g. `cards[0].mechanics[1]` or `sets["Example"].about`. Tolerant type mismatches are
+   warnings unless they also violate an existing export-integrity constraint. Fix export errors before you finish and
+   investigate warnings to avoid losing optional data. To diagnose whether an older file is readable by the app without
+   applying exporter-only rules, use `python3 tools/check_app_format.py --decode-only /path/to/collection.json`.
+   This checks the loader's format prefix and model types, not references, file existence, documentation or UI behavior.
 3. Do not edit `tools/export_app.py`, `tools/check_app_format.py` or this document unless the owner explicitly asked for a
-   format change; if asked, update the app's decoder and tests in the same change and say so in your report.
+   format/validation change. For a schema change, update the app's decoder and tests in the same change; a validator correction
+   that mirrors the existing decoder needs tests but no decoder or version change.
 4. When unsure whether something is "optional", treat it as frozen.
 
 ## 6. Keeping this document current
 
 This document describes what `tools/export_app.py` really writes, so it must change in the same commit as any change to the
 export (a new key, a new image field, a new slot type, a new optional section). `check_app_format.py` fails the build when the
-exporter writes a root, album, page, card or image-entry key that this document does not name in backticks. The app repo keeps
-a copy of this file (`CollectionTemplate/APP-FORMAT.md`): after changing it here, refresh the template with
-`python3 tools/make_template.py --dir <app repo>/CollectionTemplate`.
+exporter writes a root, album, page, card or image-entry key that this document does not name in backticks.
+
+The app repo keeps the MenagerieWikiTemplate repository as its `CollectionTemplate` git submodule. That repository is
+**generated** from the source wiki: make changes to the tools and these documents there, never in the submodule, or the next
+refresh undoes them. Refresh with `python3 tools/make_template.py --dir <app repo>/CollectionTemplate`, commit and push inside
+that folder, then commit the new submodule pointer in the app repo.
+
+### Shared regression fixtures
+
+Run `python3 tools/selftest_app_format.py` in this repository. It exercises both regular export validation and the
+decode-only mode using `tools/fixtures/format_contract_cases.json`, entirely fabricated JSON, with temporary files only.
+The PocketMenagerie repository's `Tests/run_tests.sh` runs the same cases through `CollectionLoader.decode` using an
+identical local mirror in `Tests/Fixtures/format_contract_cases.json` (so an uninitialized submodule is fine). When changing
+the contract, update the canonical fixture and copy it byte-for-byte into the app test folder. Alternatively point
+`FORMAT_CONTRACT_FIXTURE` at the canonical file when running the app tests. The Python selftest also accepts the fixture
+path as its sole argument. The fixture distinguishes expected decoding from generated-export validity and records the
+expected Python diagnostic path. No actual collection or image synchronization is involved.

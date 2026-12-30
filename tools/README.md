@@ -43,6 +43,7 @@ App data only (no wiki): `python3 tools/export_app.py`, then `python3 tools/chec
 | `lint_data.py [--check] [--check-builds]` | Enforces the data rules on every page file. `--check` only reports (exit 1 on any issue); `--check-builds` also runs the builds twice and requires the second run to write nothing. |
 | `check_app_format.py [collection.json]` | Verifies `menagerie/collection.json` against the app's input contract (`APP-FORMAT.md`); run it after every rebuild. |
 | `clean_icloud_dupes.py [--delete]` | Finds iCloud/Dropbox sync-conflict copies ("name 2.ext"). Dry run by default; `--delete` removes only copies that are older than or identical to the original. |
+| `selftest_app_format.py` | Runs the synthetic cases in `fixtures/format_contract_cases.json` against `check_app_format.py` (export and `--decode-only` modes); never reads real data. The app repo tests keep an identical copy of the fixtures. |
 | `selftest_stacks.py` | Regression test for stacked cards (several cards in one pocket). Works on a throw-away copy, never on the real data. |
 | `build_price_sources.py` | Writes `price-sources.md\|html` from `source/price_sources.json`: the owner-approved price sites, one table per region (run by `build_collection.py`; skipped when the file is missing). |
 | `build_pokemon.py` (data) | Also reads `source/generations.json` (one checked paragraph per generation, shown under each generation heading of `pokemon/index`; skipped when the file is missing). |

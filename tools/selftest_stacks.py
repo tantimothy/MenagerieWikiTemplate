@@ -56,7 +56,11 @@ def py(root, code):
 def lint_ok(root):
     """lint_data.py --check: no data, image, translation, stats, date or deck problems (HTML link checks are skipped: the temp copy
     has only the pages the exporter writes as a side effect, not the whole wiki)."""
-    out = run(root, "lint_data.py", "--check", ok=False).stdout
+    result = run(root, "lint_data.py", "--check", ok=False)
+    out = result.stdout
+    # The linter's expected nonzero result prints a summary, including when the
+    # only issues are deliberately unbuilt HTML pages. A crash is not a pass.
+    assert result.returncode in (0, 1) and any("issue(s) found" in line for line in out.splitlines()), (out + result.stderr)[-1500:]
     bad = [l for l in out.splitlines() if l and not l.startswith(("html:", "warning:")) and "issue(s)" not in l]
     assert not bad, "\n".join(bad[:30])
 
@@ -92,9 +96,13 @@ def setup(root):
             "6#2": [image(root, "album1/p2_s6_b2_ref.jpg")]}
     py(root, f"""card = {card!r}
 d = P.load('album1', 2)
-P.set_card(d, 6, subject='Potion', **card)['images'] = {imgs[6]!r}
-P.add_behind(d, 6, subject='Switch', **card)['images'] = {imgs['6#2']!r}
-P.set_card(d, 3, subject='Energy Search', **dict(card, confidence='medium', unclear_reason='selftest'))['images'] = {imgs[3]!r}
+# Completely invented test text: satisfy the same translation lint as real
+# cards without fetching English card text or accessing collection data.
+def text(name):
+    return dict(name_en=name, effect_en='Synthetic test-only card text.', official=False, basis='selftest')
+P.set_card(d, 6, subject='Potion', translation=text('Potion'), **card)['images'] = {imgs[6]!r}
+P.add_behind(d, 6, subject='Switch', translation=text('Switch'), **card)['images'] = {imgs['6#2']!r}
+P.set_card(d, 3, subject='Energy Search', translation=text('Energy Search'), **dict(card, confidence='medium', unclear_reason='selftest'))['images'] = {imgs[3]!r}
 P.save('album1', 2, d)""")
     run(root, "lint_data.py")  # fills the standard keys with null
 
@@ -124,7 +132,7 @@ def main():
         print("1 ok: add_behind -> album1:2:6#2 with stackIndex, refPath and the page's stacks")
 
         # 2. thumbs.py add --behind names the hidden card's images p<page>_s<slot>_b<n>_*
-        py(root, "d = P.load('album1', 2); P.add_behind(d, 3, subject='Great Ball', language='English', confidence='medium', unclear_reason='selftest'); P.save('album1', 2, d)")
+        py(root, "d = P.load('album1', 2); P.add_behind(d, 3, subject='Great Ball', language='English', translation=dict(name_en='Great Ball', effect_en='Synthetic test-only card text.', official=False, basis='selftest'), confidence='medium', unclear_reason='selftest'); P.save('album1', 2, d)")
         if os.path.exists(os.path.join(root, "tools", "imgqualitybin")):
             new = os.path.join(root, "new_ref.jpg")
             open(new, "wb").write(JPEG)  # lint: allow-write
